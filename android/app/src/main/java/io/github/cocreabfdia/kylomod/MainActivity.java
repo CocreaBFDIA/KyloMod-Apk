@@ -1,7 +1,6 @@
 package io.github.cocreabfdia.kylomod;
 
 import android.content.ContentValues;
-import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -13,6 +12,7 @@ import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -27,7 +27,7 @@ public class MainActivity extends BridgeActivity {
         WebView webView = getBridge().getWebView();
         WebSettings settings = webView.getSettings();
 
-        // Configuración completa para sesiones y login
+        // Configuración para sesiones y login interno
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
@@ -37,48 +37,53 @@ public class MainActivity extends BridgeActivity {
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
 
-        // Quitar la marca "; wv" del User-Agent para parecer Chrome normal
+        // Quitar "; wv" del User-Agent para que se comporte como Chrome normal
         String ua = settings.getUserAgentString();
-        if (ua != null && ua.contains("; wv")) {
-            settings.setUserAgentString(ua.replace("; wv", ""));
+        String cleanUa = (ua != null) ? ua.replace("; wv", "") : "";
+        if (!cleanUa.isEmpty()) {
+            settings.setUserAgentString(cleanUa);
         }
 
-        // Activar cookies normales y de terceros (CRUCIAL para login)
+        // Activar cookies normales y de terceros
         CookieManager cookieManager = CookieManager.getInstance();
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
 
+        // Puente para descargas (.pmp / .sb3)
         webView.addJavascriptInterface(new DownloadBridge(), "AndroidDownloader");
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                WebView.HitTestResult result = view.getHitTestResult();
-                String data = result != null ? result.getExtra() : null;
-                if (data != null && (data.contains("accounts.google.com") || data.contains("github.com/login") || data.contains("scratch.mit.edu"))) {
-                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(data));
-                    startActivity(intent);
-                    return false;
-                }
+                // Mantener los popups de login (Scratch, GitHub, Google) dentro del WebView
                 WebView popupView = new WebView(MainActivity.this);
                 WebSettings pSettings = popupView.getSettings();
                 pSettings.setJavaScriptEnabled(true);
                 pSettings.setDomStorageEnabled(true);
                 pSettings.setDatabaseEnabled(true);
-                if (ua != null && ua.contains("; wv")) {
-                    pSettings.setUserAgentString(ua.replace("; wv", ""));
+                pSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+                if (!cleanUa.isEmpty()) {
+                    pSettings.setUserAgentString(cleanUa);
                 }
+                cookieManager.setAcceptCookie(true);
                 cookieManager.setAcceptThirdPartyCookies(popupView, true);
+
                 popupView.setWebViewClient(new WebViewClient() {
                     @Override
-                    public boolean shouldOverrideUrlLoading(WebView v, String url) {
-                        if (url != null && url.contains("penguinmod.com")) {
-                            view.loadUrl(url);
-                            return true;
-                        }
-                        return false;
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                        String url = request.getUrl().toString();
+                        view.loadUrl(url);
+                        CookieManager.getInstance().flush();
+                        return true;
+                    }
+
+                    @Override
+                    public void onPageFinished(WebView v, String url) {
+                        super.onPageFinished(v, url);
+                        CookieManager.getInstance().flush();
                     }
                 });
+
                 WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
                 transport.setWebView(popupView);
                 resultMsg.sendToTarget();
@@ -87,9 +92,8 @@ public class MainActivity extends BridgeActivity {
 
             @Override
             public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
-                // Si el alert viene vacío o solo dice "error:", mostramos algo más útil
                 if (message != null && message.trim().equals("error:")) {
-                    Toast.makeText(MainActivity.this, "Error de login vacío (revisa cookies o conexión)", Toast.LENGTH_LONG).show();
+                    Toast.makeText(MainActivity.this, "Error de login vacío en: " + url, Toast.LENGTH_LONG).show();
                     result.confirm();
                     return true;
                 }
@@ -98,6 +102,12 @@ public class MainActivity extends BridgeActivity {
         });
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                // Dejar que todo cargue dentro del mismo WebView
+                return false;
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
