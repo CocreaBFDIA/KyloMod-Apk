@@ -9,7 +9,9 @@ import android.os.Environment;
 import android.os.Message;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -24,10 +26,28 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         WebView webView = getBridge().getWebView();
         WebSettings settings = webView.getSettings();
+
+        // Configuración completa para sesiones y login
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
+        settings.setDatabaseEnabled(true);
         settings.setSupportMultipleWindows(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        settings.setAllowFileAccess(true);
+        settings.setAllowContentAccess(true);
+
+        // Quitar la marca "; wv" del User-Agent para parecer Chrome normal
+        String ua = settings.getUserAgentString();
+        if (ua != null && ua.contains("; wv")) {
+            settings.setUserAgentString(ua.replace("; wv", ""));
+        }
+
+        // Activar cookies normales y de terceros (CRUCIAL para login)
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        cookieManager.setAcceptThirdPartyCookies(webView, true);
+
         webView.addJavascriptInterface(new DownloadBridge(), "AndroidDownloader");
 
         webView.setWebChromeClient(new WebChromeClient() {
@@ -41,12 +61,18 @@ public class MainActivity extends BridgeActivity {
                     return false;
                 }
                 WebView popupView = new WebView(MainActivity.this);
-                popupView.getSettings().setJavaScriptEnabled(true);
-                popupView.getSettings().setDomStorageEnabled(true);
+                WebSettings pSettings = popupView.getSettings();
+                pSettings.setJavaScriptEnabled(true);
+                pSettings.setDomStorageEnabled(true);
+                pSettings.setDatabaseEnabled(true);
+                if (ua != null && ua.contains("; wv")) {
+                    pSettings.setUserAgentString(ua.replace("; wv", ""));
+                }
+                cookieManager.setAcceptThirdPartyCookies(popupView, true);
                 popupView.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, String url) {
-                        if (url != null && url.startsWith("https://penguinmod.com")) {
+                        if (url != null && url.contains("penguinmod.com")) {
                             view.loadUrl(url);
                             return true;
                         }
@@ -58,12 +84,25 @@ public class MainActivity extends BridgeActivity {
                 resultMsg.sendToTarget();
                 return true;
             }
+
+            @Override
+            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+                // Si el alert viene vacío o solo dice "error:", mostramos algo más útil
+                if (message != null && message.trim().equals("error:")) {
+                    Toast.makeText(MainActivity.this, "Error de login vacío (revisa cookies o conexión)", Toast.LENGTH_LONG).show();
+                    result.confirm();
+                    return true;
+                }
+                return super.onJsAlert(view, url, message, result);
+            }
         });
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                CookieManager.getInstance().flush();
+
                 String js = "(function() {" +
                     "if (window.__kyloDL) return; window.__kyloDL = true;" +
                     "document.addEventListener('click', function(e) {" +
@@ -87,6 +126,12 @@ public class MainActivity extends BridgeActivity {
                 view.evaluateJavascript(js, null);
             }
         });
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
     }
 
     public class DownloadBridge {
