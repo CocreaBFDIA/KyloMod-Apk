@@ -4,10 +4,6 @@
   "webDir": "www",
   "server": {
     "url": "https://penguinmod.com",
-    "cleartext": false,
-    "allowNavigation": [
-      "penguinmod.com",
-      "*.penguinmod.com"
-    ]
+    "cleartext": false
   }
 }
