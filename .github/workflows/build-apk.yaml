@@ -1,0 +1,52 @@
+name: Build KyloMod APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - run: npm install
+      - name: Setup Android & preserve MainActivity
+        run: |
+          cp android/app/src/main/java/io/github/cocreabfdia/kylomod/MainActivity.java /tmp/MainActivity.java
+          rm -rf android
+          npx cap add android
+          mkdir -p android/app/src/main/java/io/github/cocreabfdia/kylomod
+          cp /tmp/MainActivity.java android/app/src/main/java/io/github/cocreabfdia/kylomod/MainActivity.java
+          npx cap sync android
+      - name: Generate Android icons
+        run: |
+          if [ -f "assets/kylomodicon.png" ]; then
+            cp assets/kylomodicon.png assets/icon.png
+            npx capacitor-assets generate --android --iconBackgroundColor '#0000FF' --iconBackgroundColorDark '#0000FF'
+          fi
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Rename APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk KyloMod.apk
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: KyloMod v${{ github.run_number }}
+          files: KyloMod.apk
+          
