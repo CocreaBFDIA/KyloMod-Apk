@@ -36,6 +36,7 @@ public class MainActivity extends BridgeActivity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         settings.setAllowFileAccess(true);
         settings.setAllowContentAccess(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
         // Quitar "; wv" del User-Agent para que se comporte como Chrome normal
         String ua = settings.getUserAgentString();
@@ -49,13 +50,12 @@ public class MainActivity extends BridgeActivity {
         cookieManager.setAcceptCookie(true);
         cookieManager.setAcceptThirdPartyCookies(webView, true);
 
-        // Puente para descargas (.pmp / .sb3)
+        // Puente para descargas (.pmp / .sb3) y diagnóstico de errores
         webView.addJavascriptInterface(new DownloadBridge(), "AndroidDownloader");
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                // Mantener los popups de login (Scratch, GitHub, Google) dentro del WebView
                 WebView popupView = new WebView(MainActivity.this);
                 WebSettings pSettings = popupView.getSettings();
                 pSettings.setJavaScriptEnabled(true);
@@ -104,7 +104,6 @@ public class MainActivity extends BridgeActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // Dejar que todo cargue dentro del mismo WebView
                 return false;
             }
 
@@ -132,6 +131,29 @@ public class MainActivity extends BridgeActivity {
                     "    });" +
                     "  }" +
                     "}, true);" +
+                    "function report(tag, msg) {" +
+                    "  try { if (window.AndroidDownloader && AndroidDownloader.logError) AndroidDownloader.logError(tag + ': ' + msg); } catch (e) {}" +
+                    "}" +
+                    "window.addEventListener('error', function(e) {" +
+                    "  report('ERR', (e.message || 'sin msg') + ' @ ' + (e.filename || '') + ':' + (e.lineno || 0));" +
+                    "});" +
+                    "window.addEventListener('unhandledrejection', function(e) {" +
+                    "  var r = e.reason;" +
+                    "  report('PROMISE', (r && (r.message || r.toString())) || 'rechazo vacío');" +
+                    "});" +
+                    "var origFetch = window.fetch;" +
+                    "if (origFetch) {" +
+                    "  window.fetch = function() {" +
+                    "    var url = arguments[0] && arguments[0].url ? arguments[0].url : String(arguments[0]);" +
+                    "    return origFetch.apply(this, arguments).then(function(res) {" +
+                    "      if (!res.ok) report('HTTP ' + res.status, url);" +
+                    "      return res;" +
+                    "    }).catch(function(err) {" +
+                    "      report('FETCH_FAIL', url + ' -> ' + (err && err.message ? err.message : err));" +
+                    "      throw err;" +
+                    "    });" +
+                    "  };" +
+                    "}" +
                     "})();";
                 view.evaluateJavascript(js, null);
             }
@@ -165,6 +187,11 @@ public class MainActivity extends BridgeActivity {
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(MainActivity.this, "Error al guardar: " + e.getMessage(), Toast.LENGTH_LONG).show());
             }
+        }
+
+        @JavascriptInterface
+        public void logError(String detail) {
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "[DBG] " + detail, Toast.LENGTH_LONG).show());
         }
     }
 }
