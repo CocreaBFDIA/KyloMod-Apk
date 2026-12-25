@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.cocreabfdia.kylomod",
+  "appName": "KyloMod",
+  "webDir": "www",
+  "server": {
+    "url": "https://penguinmod.com",
+    "cleartext": false,
+    "allowNavigation": [
+      "penguinmod.com",
+      "*.penguinmod.com"
+    ]
+  }
+}
