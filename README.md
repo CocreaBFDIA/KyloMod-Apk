@@ -1,6 +1,6 @@
 # KyloMod APK
 
-An unofficial Android wrapper for **KyloMod** (PenguinMod's event rebranding), built with **Capacitor 6** and automated via **GitHub Actions**.
+An unofficial Android wrapper for **KyloMod** (PenguinMod's event), built with **Capacitor 6** and automated via **GitHub Actions**.
 
 This app is designed to fix file download limitations in standard web wrappers so you can save `.pmp`, `.sb3`, and other project files directly to your Android device's **Downloads** folder.
 
