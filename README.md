@@ -23,5 +23,9 @@ This app is designed to fix file download limitations in standard web wrappers s
 - `android/app/src/main/java/io/github/cocreabfdia/kylomod/MainActivity.java` — Native download bridge and WebView configuration.
 - `.github/workflows/build-apk.yml` — CI/CD workflow that builds and releases `KyloMod.apk`.
 
+## Notes
+To apply addons or if you got accidentaly on it (or the footer or external links), leave the app, swipe it away / dismiss it from the recents / open-apps history, and re-enter to return to the editor.
+To upload a project on the KyloMod website (not in the editor), you need to save the project ( to save a project, go to `file`, then `save as separate file` if saving from the first time ), go to your browser, sign in to KyloMod, go to the editor, press `file`, press `load from your computer`, select your project, wait it to load, click `Upload`, give information of the project, and done!
+
 ## Disclaimer
 KyloMod is a PenguinMod event of Kylomask takeover. This repository only provides an Android WebView wrapper and is not affiliated with PenguinMod.
