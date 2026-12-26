@@ -212,7 +212,9 @@ public class MainActivity extends BridgeActivity {
                     Uri uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
                     if (uri != null) {
                         try (OutputStream out = getContentResolver().openOutputStream(uri)) {
-                            out.write(bytes);
+                            if (out != null) {
+                                out.write(bytes);
+                            }
                         }
                     }
                 }
