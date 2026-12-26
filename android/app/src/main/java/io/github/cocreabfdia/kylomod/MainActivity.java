@@ -114,9 +114,14 @@ public class MainActivity extends BridgeActivity {
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
                 WebView popupView = new WebView(MainActivity.this);
-                popupView.getSettings().setJavaScriptEnabled(true);
-                popupView.getSettings().setDomStorageEnabled(true);
-                if (!cleanUa.isEmpty()) popupView.getSettings().setUserAgentString(cleanUa);
+                WebSettings pSettings = popupView.getSettings();
+                pSettings.setJavaScriptEnabled(true);
+                pSettings.setDomStorageEnabled(true);
+                pSettings.setDatabaseEnabled(true);
+                pSettings.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+                pSettings.setAllowFileAccess(true);
+                pSettings.setAllowContentAccess(true);
+                if (!cleanUa.isEmpty()) pSettings.setUserAgentString(cleanUa);
                 cookieManager.setAcceptCookie(true);
                 cookieManager.setAcceptThirdPartyCookies(popupView, true);
 
@@ -126,6 +131,12 @@ public class MainActivity extends BridgeActivity {
                         view.loadUrl(request.getUrl().toString());
                         CookieManager.getInstance().flush();
                         return true;
+                    }
+
+                    @Override
+                    public void onPageFinished(WebView v, String url) {
+                        super.onPageFinished(v, url);
+                        CookieManager.getInstance().flush();
                     }
                 });
 
@@ -148,9 +159,36 @@ public class MainActivity extends BridgeActivity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                return false;
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 CookieManager.getInstance().flush();
+
+                String js = "(function() {" +
+                    "if (window.__kyloDL) return; window.__kyloDL = true;" +
+                    "document.addEventListener('click', function(e) {" +
+                    "  var a = e.target.closest('a');" +
+                    "  if (!a || !a.href) return;" +
+                    "  var href = a.href;" +
+                    "  if (href.startsWith('blob:') || href.startsWith('data:')) {" +
+                    "    e.preventDefault();" +
+                    "    var name = a.getAttribute('download') || 'proyecto.pmp';" +
+                    "    fetch(href).then(r => r.blob()).then(b => {" +
+                    "      var reader = new FileReader();" +
+                    "      reader.onloadend = function() {" +
+                    "        var base64 = reader.result.split(',')[1];" +
+                    "        AndroidDownloader.saveFile(base64, name, b.type || 'application/octet-stream');" +
+                    "      };" +
+                    "      reader.readAsDataURL(b);" +
+                    "    });" +
+                    "  }" +
+                    "}, true);" +
+                    "})();";
+                view.evaluateJavascript(js, null);
             }
         });
     }
