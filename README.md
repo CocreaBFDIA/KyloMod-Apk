@@ -2,7 +2,7 @@
 
 An unofficial Android wrapper for **KyloMod** (PenguinMod's event), built with **Capacitor 6** and automated via **GitHub Actions**.
 
-This app is designed to fix file download limitations in standard web wrappers so you can save `.pmp`, `.sb3`, and other project files directly to your Android device's **Downloads** folder.
+This app is designed to fix file download limitations in standard web wrappers so you can import files, and save `.pmp`, `.sb3`, and other project files directly to your Android device's **Downloads** folder.
 
 ## Features
 - **Native Android Downloads:** Custom `JavascriptInterface` bridge using `MediaStore.Downloads` to intercept `blob:` and `data:` URLs (compatible with Android 10+).
